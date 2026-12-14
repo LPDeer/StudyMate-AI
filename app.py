@@ -9,6 +9,27 @@ if "student_name" not in st.session_state:
 def save_name():
     st.session_state["student_name"] = st.session_state["name_input"]
 
+def split_text(text, chunk_size=500, overlap=100):
+    if chunk_size <= 0:
+        raise ValueError("Chunk size must be positive")
+
+    if overlap < 0 or overlap >= chunk_size:
+        raise ValueError("Invalid overlap value")
+    chunks = []
+
+    start = 0
+
+    while start < len(text):
+
+        end = min(start + chunk_size, len(text))
+
+        chunk = text[start:end]
+
+        chunks.append(chunk)
+
+        start = start + chunk_size - overlap
+
+    return chunks
 
 # Sidebar navigation
 st.sidebar.title("StudyMate AI")
@@ -123,6 +144,13 @@ elif page == "My Notes":
                     extracted_text,
                     height=300
                 )
+                text_chunks = split_text(extracted_text)
+                st.write("Total number of chunks:", len(text_chunks))
+
+                for i, chunk in enumerate(text_chunks):
+                        with st.expander(f"Chunk {i+1}"):
+                            st.write(chunk)     
+
             else:
                 st.warning(
                     "No readable text found in this PDF."
