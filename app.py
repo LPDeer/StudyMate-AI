@@ -1,3 +1,9 @@
+from sentence_transformers import SentenceTransformer
+from sentence_transformers import util
+import torch
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
 from pypdf import PdfReader
 import streamlit as st
 
@@ -145,7 +151,27 @@ elif page == "My Notes":
                     height=300
                 )
                 text_chunks = split_text(extracted_text)
+                embeddings = model.encode(text_chunks)
+                st.write("Embedding shape:", embeddings.shape)
                 st.write("Total number of chunks:", len(text_chunks))
+                question = st.text_input("Ask a question about your PDF")
+
+                if question:
+                    question_embedding = model.encode(question)
+                    st.write("Question embedding shape:", question_embedding.shape)
+
+                    similarities = util.cos_sim(question_embedding, embeddings)
+                    st.write("Similarity scores:", similarities)
+
+                    top_results = torch.topk(similarities, k=3)
+                    top_scores = top_results.values[0]
+                    top_indices = top_results.indices[0]
+
+                    st.subheader("Most Relevant Chunks")
+
+                    for score, index in zip(top_scores, top_indices):
+                        st.write("Similarity:", score.item())
+                        st.write(text_chunks[index])
 
                 for i, chunk in enumerate(text_chunks):
                         with st.expander(f"Chunk {i+1}"):
