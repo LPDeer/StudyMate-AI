@@ -1,6 +1,16 @@
+import os
+from dotenv import load_dotenv
+from google import genai
+import streamlit as st
 from sentence_transformers import SentenceTransformer
 from sentence_transformers import util
 import torch
+
+load_dotenv()
+
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
+)
 
 model = SentenceTransformer("all-MiniLM-L6-v2")
 
@@ -163,19 +173,51 @@ elif page == "My Notes":
                     similarities = util.cos_sim(question_embedding, embeddings)
                     st.write("Similarity scores:", similarities)
 
-                    top_results = torch.topk(similarities, k=3)
+                    top_results = torch.topk(similarities, k=5)
                     top_scores = top_results.values[0]
                     top_indices = top_results.indices[0]
 
                     st.subheader("Most Relevant Chunks")
 
+                    retreived_chunks = []
+
                     for score, index in zip(top_scores, top_indices):
+                        chunk_index = index.item()
+                        retreived_chunks.append(text_chunks[chunk_index])
+
                         st.write("Similarity:", score.item())
-                        st.write(text_chunks[index])
+                        st.write(text_chunks[chunk_index])
+
+                    context = "\n\n".join(retreived_chunks)
+
+                    prompt = f"""You are StudyMate, an AI study assistant.
+                               Answer the student's question using ONLY the context below.
+                               If the context contains partial information, provide the
+                               answer using what is available and explain what is missing.
+                               If the information is completely absent, say you couldn't
+                               find it in the uploaded notes.If the context contains partial information, provide the
+                               answer using what is available and explain what is missing.
+                               If the information is completely absent, say you couldn't
+                               find it in the uploaded notes.
+
+                    Context:
+                    {context}
+
+                    Question:
+                    {question}
+                    Answer:"""
+
+                    response = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=prompt
+                    )
+
+                    st.subheader("StudyMate's Answer")
+                    st.write(response.text)
 
                 for i, chunk in enumerate(text_chunks):
-                        with st.expander(f"Chunk {i+1}"):
-                            st.write(chunk)     
+                    with st.expander(f"Chunk {i+1}"):
+                        st.write(chunk)
 
             else:
                 st.warning(
@@ -185,7 +227,6 @@ elif page == "My Notes":
     else:
         st.info("Please upload a PDF file to proceed.")
 
-    
 st.subheader("Optional Form")
 
 with st.form("study_form"):
